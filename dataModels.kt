@@ -2,109 +2,83 @@ package com.tennistracker.data
 
 import java.util.UUID
 
-enum class Player { YOU, OPPONENT }
-
-enum class MatchPhase {
-    SET_PLAY,
-    SET_TIEBREAK,
-    MATCH_TIEBREAK,
-    FINISHED
+enum class Skill(val label: String, val short: String) {
+    FOREHAND("Forehand", "SHOT FREQUENCY"),
+    BACKHAND("Backhand", "SCORING"),
+    SERVE("Serve", "PLAYMAKING"),
+    SLICE("Slice", "PLACEMENT"),
+    RETURN("Return", "SECURITY"),
+    TACTIC("Tactic", "WINNING")
 }
 
-enum class ShotType(val displayName: String) {
-    FOREHAND("Forehand"),
-    BACKHAND("Backhand"),
-    SLICE("Slice"),
-    SERVE("Serve"),
-    RETURN("Return"),
-    TACTIC("Tactic")
-}
-
-data class SetScore(
-    val yourGames: Int,
-    val opponentGames: Int,
-    val isMatchTiebreak: Boolean = false
-)
-
-data class PointEvent(
-    val winner: Player,
-    val shotType: ShotType,
-    val phase: MatchPhase
-)
-
-data class MatchState(
+data class MatchRecord(
     val id: String = UUID.randomUUID().toString(),
-    val opponentName: String = "Opponent",
-    val startedAt: Long = System.currentTimeMillis(),
-    val sets: List<SetScore> = emptyList(),
-    val currentSet: SetScore = SetScore(0, 0),
-    val currentPhase: MatchPhase = MatchPhase.SET_PLAY,
-    val yourPoints: Int = 0,
-    val opponentPoints: Int = 0,
-    val yourTiebreakPoints: Int = 0,
-    val opponentTiebreakPoints: Int = 0,
-    val yourMatchTiebreakPoints: Int = 0,
-    val opponentMatchTiebreakPoints: Int = 0,
-    val server: Player = Player.YOU,
-    val history: List<PointEvent> = emptyList(),
-    val undoStack: List<MatchState> = emptyList()
+    val timestamp: Long = System.currentTimeMillis(),
+    val opponent: String,
+    val set1You: Int,
+    val set1Opp: Int,
+    val set2You: Int,
+    val set2Opp: Int,
+    val mtbYou: Int?,      // Match Tiebreak points, if 1-1 in sets
+    val mtbOpp: Int?,
+    val ratings: Map<Skill, Int>, // 1..10
+    val note: String = ""
 ) {
-    fun displayPoints(): Pair<String, String> = when (currentPhase) {
-        MatchPhase.SET_PLAY -> Pair(
-            pointLabel(yourPoints, opponentPoints),
-            pointLabel(opponentPoints, yourPoints)
-        )
-        MatchPhase.SET_TIEBREAK -> Pair(
-            yourTiebreakPoints.toString(),
-            opponentTiebreakPoints.toString()
-        )
-        MatchPhase.MATCH_TIEBREAK -> Pair(
-            yourMatchTiebreakPoints.toString(),
-            opponentMatchTiebreakPoints.toString()
-        )
-        MatchPhase.FINISHED -> Pair("–", "–")
-    }
+    val setsWonYou: Int get() = listOf(set1You > set1Opp, set2You > set2Opp).count { it }
+    val setsWonOpp: Int get() = listOf(set1Opp > set1You, set2Opp > set2You).count { it }
+    val isSplitSets: Boolean get() = setsWonYou == 1 && setsWonOpp == 1
 
-    private fun pointLabel(pts: Int, oppPts: Int): String = when {
-        pts >= 3 && oppPts >= 3 -> when {
-            pts == oppPts -> "40"
-            pts > oppPts -> "AD"
-            else -> "40"
+    val wonMatch: Boolean
+        get() = if (isSplitSets) {
+            (mtbYou ?: 0) > (mtbOpp ?: 0)
+        } else {
+            setsWonYou > setsWonOpp
         }
-        else -> when (pts) {
-            0 -> "0"
-            1 -> "15"
-            2 -> "30"
-            3 -> "40"
-            else -> "40"
+
+    val scoreSummary: String
+        get() {
+            val sb = StringBuilder()
+            sb.append("$set1You-$set1Opp  $set2You-$set2Opp")
+            if (isSplitSets && mtbYou != null && mtbOpp != null) {
+                sb.append("  [$mtbYou-$mtbOpp]")
+            }
+            return sb.toString()
         }
-    }
 
-    fun isDeuce(): Boolean =
-        currentPhase == MatchPhase.SET_PLAY &&
-        yourPoints >= 3 && opponentPoints >= 3 &&
-        yourPoints == opponentPoints
+    val overallRating: Double
+        get() = ratings.values.average().let { if (it.isNaN()) 0.0 else it }
 
-    fun matchWinner(): Player? {
-        if (currentPhase != MatchPhase.FINISHED) return null
-        val last = sets.lastOrNull() ?: return null
-        if (last.isMatchTiebreak) {
-            return if (last.yourGames > last.opponentGames) Player.YOU else Player.OPPONENT
+    val archetype: String
+        get() {
+            if (ratings.isEmpty()) return "TENNIS PLAYER"
+            val avg = ratings.values.average()
+            val min = ratings.values.minOrNull() ?: 0
+            val max = ratings.values.maxOrNull() ?: 0
+            if (avg >= 7.5 && (max - min) <= 2) return "ALL-COURT ACE"
+            val top = ratings.maxByOrNull { it.value }?.key
+            return when (top) {
+                Skill.FOREHAND -> "FORCEFUL BASELINER"
+                Skill.BACKHAND -> "BACKHAND SNIPER"
+                Skill.SERVE -> "BIG SERVER"
+                Skill.SLICE -> "CRAFTY SLICER"
+                Skill.RETURN -> "RETURN SPECIALIST"
+                Skill.TACTIC -> "MASTER TACTICIAN"
+                null -> "TENNIS PLAYER"
+            }
         }
-        val y = sets.count { it.yourGames > it.opponentGames }
-        val o = sets.count { it.opponentGames > it.yourGames }
-        return if (y > o) Player.YOU else Player.OPPONENT
-    }
 
-    fun summary(): String = sets.joinToString(" ") { s ->
-        if (s.isMatchTiebreak) "[${s.yourGames}-${s.opponentGames}]"
-        else "${s.yourGames}-${s.opponentGames}"
-    }
+    companion object {
+        fun validateSet(you: Int, opp: Int): String? {
+            val hi = maxOf(you, opp)
+            val lo = minOf(you, opp)
+            val valid = (hi == 6 && lo <= 4) || (hi == 7 && lo == 5) || (hi == 7 && lo == 6)
+            return if (valid) null else "Set must be 6-0..4, 7-5, or 7-6"
+        }
 
-    fun currentPhaseLabel(): String = when (currentPhase) {
-        MatchPhase.SET_PLAY -> "Set ${sets.size + 1}"
-        MatchPhase.SET_TIEBREAK -> "Tiebreak (to 7)"
-        MatchPhase.MATCH_TIEBREAK -> "Match Tiebreak (to 10)"
-        MatchPhase.FINISHED -> "Match Complete"
+        fun validateMatchTiebreak(you: Int, opp: Int): String? {
+            val hi = maxOf(you, opp)
+            val diff = kotlin.math.abs(you - opp)
+            return if (hi >= 10 && diff >= 2) null else "Match TB must reach 10+ with 2-point lead"
+        }
     }
 }
