@@ -12,42 +12,84 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: Fix project structure
+        shell: bash
         run: |
-          mkdir -p app/src/main/java/com/tennistracker/data
-          mkdir -p app/src/main/java/com/tennistracker/viewmodel
-          mkdir -p app/src/main/java/com/tennistracker/ui
+          set -e
+          mkdir -p app/src/main/java/com/tennistracker/data \
+                   app/src/main/java/com/tennistracker/viewmodel \
+                   app/src/main/java/com/tennistracker/ui
 
-          [ -f appbuild.gradle.kts ] && mv appbuild.gradle.kts app/build.gradle.kts
-          [ -f AndroidManifest.xml ] && mv AndroidManifest.xml app/src/main/AndroidManifest.xml
-          [ -f MainActivity.kt ] && mv MainActivity.kt app/src/main/java/com/tennistracker/MainActivity.kt
-          [ -f dataModels.kt ] && mv dataModels.kt app/src/main/java/com/tennistracker/data/Models.kt
-          [ -f dataScoreEngine.kt ] && mv dataScoreEngine.kt app/src/main/java/com/tennistracker/data/ScoreEngine.kt
-          [ -f viewmodelMatchViewModel.kt ] && mv viewmodelMatchViewModel.kt app/src/main/java/com/tennistracker/viewmodel/MatchViewModel.kt
-          [ -f uiCharts.kt ] && mv uiCharts.kt app/src/main/java/com/tennistracker/ui/Charts.kt
-          [ -f uiHomeScreen.kt ] && mv uiHomeScreen.kt app/src/main/java/com/tennistracker/ui/HomeScreen.kt
-          [ -f uiLiveScoringScreen.kt ] && mv uiLiveScoringScreen.kt app/src/main/java/com/tennistracker/ui/LiveScoringScreen.kt
-          [ -f uiStatsScreen.kt ] && mv uiStatsScreen.kt app/src/main/java/com/tennistracker/ui/StatsScreen.kt
-          [ -f uiTheme.kt ] && mv uiTheme.kt app/src/main/java/com/tennistracker/ui/Theme.kt
-          [ -f gradle.properties.txt ] && mv gradle.properties.txt gradle.properties
+          move_file() {
+            local pattern="$1"; local dest="$2"
+            if [ -f "$dest" ]; then echo "OK: $dest"; return 0; fi
+            local found
+            found=$(find . -path ./.git -prune -o -type f -iname "$pattern" -print -quit)
+            if [ -n "$found" ]; then
+              mkdir -p "$(dirname "$dest")"
+              mv "$found" "$dest"
+              echo "MOVED: $found -> $dest"
+            else
+              echo "MISSING: $pattern (wanted at $dest)"
+            fi
+          }
+
+          move_file "appbuild.gradle.kts" "app/build.gradle.kts"
+          move_file "AndroidManifest.xml" "app/src/main/AndroidManifest.xml"
+          move_file "MainActivity.kt" "app/src/main/java/com/tennistracker/MainActivity.kt"
+          move_file "dataModels.kt" "app/src/main/java/com/tennistracker/data/Models.kt"
+          move_file "dataScoreEngine.kt" "app/src/main/java/com/tennistracker/data/ScoreEngine.kt"
+          move_file "viewmodelMatchViewModel.kt" "app/src/main/java/com/tennistracker/viewmodel/MatchViewModel.kt"
+          move_file "uiCharts.kt" "app/src/main/java/com/tennistracker/ui/Charts.kt"
+          move_file "uiHomeScreen.kt" "app/src/main/java/com/tennistracker/ui/HomeScreen.kt"
+          move_file "uiLiveScoringScreen.kt" "app/src/main/java/com/tennistracker/ui/LiveScoringScreen.kt"
+          move_file "uiStatsScreen.kt" "app/src/main/java/com/tennistracker/ui/StatsScreen.kt"
+          move_file "uiTheme.kt" "app/src/main/java/com/tennistracker/ui/Theme.kt"
+          move_file "gradle.properties.txt" "gradle.properties"
+
+          if [ ! -f app/src/main/AndroidManifest.xml ]; then
+            cat > app/src/main/AndroidManifest.xml <<'EOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+              <application
+                  android:allowBackup="true"
+                  android:label="Tennis Tracker"
+                  android:theme="@android:style/Theme.Material.NoActionBar">
+                  <activity
+                      android:name=".MainActivity"
+                      android:exported="true"
+                      android:screenOrientation="portrait">
+                      <intent-filter>
+                          <action android:name="android.intent.action.MAIN" />
+                          <category android:name="android.intent.category.LAUNCHER" />
+                      </intent-filter>
+                  </activity>
+              </application>
+          </manifest>
+          EOF
+            echo "CREATED fallback manifest"
+          fi
+
+          echo "---- final app tree ----"
+          find app -type f | sort
 
       - name: Set up JDK 17
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: 17
-          
+
       - name: Setup Android SDK
         uses: android-actions/setup-android@v3
         with:
           packages: 'platforms;android-35 build-tools;35.0.0 platform-tools'
 
       - name: Create local.properties
-        run: |
-          echo "sdk.dir=$ANDROID_SDK_ROOT" > local.properties
+        run: echo "sdk.dir=$ANDROID_SDK_ROOT" > local.properties
 
-      - name: Debug – show project tree
+      - name: Sanity check sources
         run: |
-          find . -maxdepth 5 -type f | sort
+          echo "Files containing markdown backticks (should say none):"
+          grep -rl '```' app/src || echo "none"
 
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
