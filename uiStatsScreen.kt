@@ -25,11 +25,10 @@ import com.tennistracker.viewmodel.MatchViewModel
 fun StatsScreen(viewModel: MatchViewModel, onBack: () -> Unit) {
     val matches = viewModel.completedMatches
 
-    // Aggregations
     val wins = matches.count { it.matchWinner() == Player.YOU }
     val losses = matches.size - wins
 
-    val shotStats = ShotType.entries.associateWith { shot ->
+    val shotStats: Map<ShotType, Pair<Int, Int>> = ShotType.entries.associateWith { shot ->
         var yourWins = 0
         var oppWins = 0
         matches.forEach { m ->
@@ -37,7 +36,7 @@ fun StatsScreen(viewModel: MatchViewModel, onBack: () -> Unit) {
                 if (ev.winner == Player.YOU) yourWins++ else oppWins++
             }
         }
-        shot to (yourWins to oppWins)
+        yourWins to oppWins
     }
 
     val totalYouWinners = shotStats.values.sumOf { it.first }
@@ -77,7 +76,6 @@ fun StatsScreen(viewModel: MatchViewModel, onBack: () -> Unit) {
                 return@Column
             }
 
-            // Win/Loss donut
             ChartCard("Match Record") {
                 val slices = listOf(
                     ChartSlice("Wins", wins, TennisGreen),
@@ -98,7 +96,6 @@ fun StatsScreen(viewModel: MatchViewModel, onBack: () -> Unit) {
                 }
             }
 
-            // Shot distribution donut
             ChartCard("Your Winners by Shot") {
                 val total = totalYouWinners.coerceAtLeast(1)
                 val slices = ShotType.entries.mapIndexed { i, shot ->
@@ -136,7 +133,6 @@ fun StatsScreen(viewModel: MatchViewModel, onBack: () -> Unit) {
                 }
             }
 
-            // You vs Opp by shot
             ChartCard("Points Won by Shot — You vs Opponent") {
                 PairedBarChart(
                     entries = ShotType.entries.map { shot ->
