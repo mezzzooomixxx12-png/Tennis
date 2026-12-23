@@ -15,8 +15,8 @@ jobs:
         shell: bash
         run: |
           set -e
+          rm -rf app/src/main/java/com/tennistracker
           mkdir -p app/src/main/java/com/tennistracker/data \
-                   app/src/main/java/com/tennistracker/viewmodel \
                    app/src/main/java/com/tennistracker/ui
 
           move_file() {
@@ -37,13 +37,10 @@ jobs:
           move_file "AndroidManifest.xml" "app/src/main/AndroidManifest.xml"
           move_file "MainActivity.kt" "app/src/main/java/com/tennistracker/MainActivity.kt"
           move_file "dataModels.kt" "app/src/main/java/com/tennistracker/data/Models.kt"
-          move_file "dataScoreEngine.kt" "app/src/main/java/com/tennistracker/data/ScoreEngine.kt"
-          move_file "viewmodelMatchViewModel.kt" "app/src/main/java/com/tennistracker/viewmodel/MatchViewModel.kt"
-          move_file "uiCharts.kt" "app/src/main/java/com/tennistracker/ui/Charts.kt"
-          move_file "uiHomeScreen.kt" "app/src/main/java/com/tennistracker/ui/HomeScreen.kt"
-          move_file "uiLiveScoringScreen.kt" "app/src/main/java/com/tennistracker/ui/LiveScoringScreen.kt"
-          move_file "uiStatsScreen.kt" "app/src/main/java/com/tennistracker/ui/StatsScreen.kt"
+          move_file "dataStore.kt" "app/src/main/java/com/tennistracker/data/MatchStore.kt"
           move_file "uiTheme.kt" "app/src/main/java/com/tennistracker/ui/Theme.kt"
+          move_file "uiRadarChart.kt" "app/src/main/java/com/tennistracker/ui/RadarChart.kt"
+          move_file "uiScreens.kt" "app/src/main/java/com/tennistracker/ui/Screens.kt"
           move_file "gradle.properties.txt" "gradle.properties"
 
           if [ ! -f app/src/main/AndroidManifest.xml ]; then
@@ -66,11 +63,7 @@ jobs:
               </application>
           </manifest>
           EOF
-            echo "CREATED fallback manifest"
           fi
-
-          echo "---- final app tree ----"
-          find app -type f | sort
 
       - name: Set up JDK 17
         uses: actions/setup-java@v4
@@ -85,11 +78,6 @@ jobs:
 
       - name: Create local.properties
         run: echo "sdk.dir=$ANDROID_SDK_ROOT" > local.properties
-
-      - name: Sanity check sources
-        run: |
-          echo "Files containing markdown backticks (should say none):"
-          grep -rl '```' app/src || echo "none"
 
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
