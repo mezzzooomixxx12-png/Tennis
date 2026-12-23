@@ -1,0 +1,21 @@
+TennisTracker/
+├── settings.gradle.kts
+├── build.gradle.kts
+├── gradle.properties
+└── app/
+    ├── build.gradle.kts
+    └── src/main/
+        ├── AndroidManifest.xml
+        └── java/com/tennistracker/
+            ├── MainActivity.kt
+            ├── data/
+            │   ├── Models.kt
+            │   └── ScoreEngine.kt
+            ├── viewmodel/
+            │   └── MatchViewModel.kt
+            └── ui/
+                ├── Theme.kt
+                ├── Charts.kt
+                ├── HomeScreen.kt
+                ├── LiveScoringScreen.kt
+                └── StatsScreen.kt
